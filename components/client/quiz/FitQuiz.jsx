@@ -1,6 +1,6 @@
 "use client";
 import {useEffect, useMemo, useRef, useState} from "react";
-import {track} from "../../../lib/analytics/client";
+import {getVariant, track} from "../../../lib/analytics/client";
 import {
   nextQuestion,
   progress,
@@ -12,6 +12,7 @@ import {
 import ContactStep from "./ContactStep";
 import FitSummary from "./FitSummary";
 import QuestionStep from "./QuestionStep";
+import QuickLeadStep from "./QuickLeadStep";
 import WrappedStory from "./WrappedStory";
 
 const STORAGE_KEY = "nos-fit-quiz-v1";
@@ -56,9 +57,22 @@ export default function FitQuiz() {
   const [answers, setAnswers] = useState({});
   const [stage, setStage] = useState("questions");
   const [hydrated, setHydrated] = useState(false);
+  // The quick-lead test: the "quick" arm can skip the quiz for a short form.
+  // The form is never saved or restored; a reload returns to the quiz.
+  const [variant, setVariant] = useState("control");
+  const [quick, setQuick] = useState(false);
   const started = useRef(false);
 
   useEffect(() => {
+    const arm = getVariant();
+    setVariant(arm);
+    // The hero's "Have a coach text me" button links here with ?quick=1.
+    if (
+      arm === "quick" &&
+      new URLSearchParams(window.location.search).get("quick") === "1"
+    ) {
+      setQuick(true);
+    }
     const saved = loadSaved();
     if (saved) {
       setAnswers(saved.answers);
@@ -128,6 +142,8 @@ export default function FitQuiz() {
     setStage("wrapped");
   };
 
+  if (quick) return <QuickLeadStep onBack={() => setQuick(false)} />;
+
   // Before hydration this renders the first question, so the page is never
   // blank on a slow connection; saved progress is restored right after.
   if (question) {
@@ -138,6 +154,11 @@ export default function FitQuiz() {
         onAnswer={answer}
         onBack={Object.keys(answers).length > 0 ? back : null}
         onRestart={restart}
+        onQuick={
+          variant === "quick" && Object.keys(answers).length === 0
+            ? () => setQuick(true)
+            : null
+        }
       />
     );
   }

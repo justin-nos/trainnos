@@ -74,6 +74,8 @@ export const KIND_LABELS = {
 };
 
 export const FORM_STEP_LABELS = {
+  opened: "Opened the form",
+  name_typed: "Started typing a name",
   phone_typed: "Started typing a phone number",
   phone_valid: "Entered a valid number",
   consent_checked: "Checked the consent box",

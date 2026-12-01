@@ -1,4 +1,5 @@
 import {after} from "next/server";
+import {EXPERIMENT_ID, isVariant} from "../../../lib/experiments/quickLead.mjs";
 import {recommend, sanitizeAnswers} from "../../../lib/quiz/engine.mjs";
 import {normalizeUSPhone} from "../../../lib/quiz/phone.mjs";
 import {buildLeadWrites} from "../../../lib/analytics/rollup.mjs";
@@ -40,13 +41,15 @@ async function readAttribution(sid) {
 }
 
 // Counts the lead in analytics. Failures are logged and never fail the lead.
-async function countLead({attribution, session, leadId, primary}) {
+async function countLead({attribution, session, leadId, primary, variant, source}) {
   try {
     const writes = buildLeadWrites({
       session: attribution,
       primary,
       leadId,
       now: Date.now(),
+      variant,
+      leadSource: source,
     });
     await recordLead({sid: session, writes});
   } catch (error) {
@@ -82,12 +85,28 @@ export async function POST(req) {
   if (body.consent !== true) {
     return Response.json({error: "Consent is required"}, {status: 400});
   }
-  const parsed = sanitizeAnswers({...body.answers, firstName});
-  if (!parsed.ok) return Response.json({error: parsed.error}, {status: 400});
-
-  // Recomputed here so a tampered request can't store a made-up recommendation.
-  const rec = recommend(parsed.answers);
-  const {attribution, session} = await readAttribution(body.analytics?.sid);
+  // The quick form asks for a name and number only: no answers, and so no
+  // recommendation.
+  const quick = body.source === "quick-form";
+  const source = quick ? "quick-form" : "fit-quiz";
+  let answers = {};
+  let recommendation = {};
+  if (!quick) {
+    const parsed = sanitizeAnswers({...body.answers, firstName});
+    if (!parsed.ok) return Response.json({error: parsed.error}, {status: 400});
+    answers = parsed.answers;
+    // Recomputed here so a tampered request can't store a made-up recommendation.
+    const rec = recommend(answers);
+    recommendation = {primary: rec.primary, alternate: rec.alternate};
+  }
+  const read = await readAttribution(body.analytics?.sid);
+  const {session} = read;
+  // The visitor's arm in the quick-lead test, kept on the lead so booked
+  // rates can be compared per arm.
+  const variant = isVariant(body.analytics?.variant) ? body.analytics.variant : null;
+  const attribution = variant
+    ? {...read.attribution, experiment: {[EXPERIMENT_ID]: variant}}
+    : read.attribution;
   let lead;
   try {
     const {data, error} = await supabaseAdmin()
@@ -97,10 +116,10 @@ export async function POST(req) {
           firstName,
           phone,
           consent: true,
-          answers: parsed.answers,
-          recommendation: {primary: rec.primary, alternate: rec.alternate},
+          answers,
+          recommendation,
           status: "new",
-          source: "fit-quiz",
+          source,
           attribution,
         }),
       )
@@ -116,15 +135,18 @@ export async function POST(req) {
     attribution,
     session,
     leadId: lead.id,
-    primary: rec.primary,
+    primary: recommendation.primary ?? null,
+    variant,
+    source,
   });
   // Texts the coaches after the response is sent; SMS trouble never fails a lead.
   after(() =>
     notifyNewLead(lead.id, {
       firstName,
       phone,
-      answers: parsed.answers,
-      recommendation: {primary: rec.primary, alternate: rec.alternate},
+      answers,
+      recommendation,
+      source,
     }).catch(error => console.error("Error sending lead alerts", error)),
   );
   return Response.json({success: true}, {status: 201});

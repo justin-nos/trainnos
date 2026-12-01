@@ -12,6 +12,7 @@ export default function QuestionStep({
   onAnswer,
   onBack,
   onRestart,
+  onQuick,
 }) {
   // The phone step after the last question counts as one more step.
   return (
@@ -27,6 +28,17 @@ export default function QuestionStep({
         onAnswer={onAnswer}
         onBack={onBack}
       />
+      {/* Quick-lead test: skip the quiz, first screen of the "quick" arm only. */}
+      {onQuick && (
+        <button
+          type="button"
+          onClick={onQuick}
+          data-track="start-quick-lead"
+          className="mt-8 rounded-full text-left text-base font-semibold text-white/70 underline underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-red-400"
+        >
+          Short on time? Skip the quiz and have a coach text you
+        </button>
+      )}
     </QuizFrame>
   );
 }

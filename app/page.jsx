@@ -5,6 +5,7 @@ import HillaryPic from "../public/Hillary.png";
 import MaggiePic from "../public/Maggie.png";
 import Image from "next/image";
 import CommunityStrip from "../components/client/community/CommunityStrip";
+import QuickLeadButton from "../components/client/QuickLeadButton";
 import {getPublishedPosts} from "../lib/community/queries";
 
 // Community changes revalidate immediately; hourly covers dashboard edits.
@@ -43,7 +44,7 @@ export default async function Home() {
                   You can get results-driven training for any situation{" "}
                   <span className="text-white">today</span>.
                 </p>
-                <div className="mt-10 flex items-center justify-center">
+                <div className="mt-10 flex flex-col items-center justify-center gap-4">
                   <Link
                     href="/start"
                     data-track="hero-find-your-fit"
@@ -51,6 +52,7 @@ export default async function Home() {
                   >
                     Find Your Fit — 60 sec
                   </Link>
+                  <QuickLeadButton />
                 </div>
               </div>
             </div>

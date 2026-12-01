@@ -194,6 +194,72 @@ function ContactForm({steps, leads}) {
   );
 }
 
+// The quick-lead A/B test (lib/experiments/quickLead.mjs). Hidden until a
+// visit in the range has been counted in either arm.
+const EXPERIMENT_MIN_CONTROL_LEADS = 20;
+const ARMS = [
+  {key: "control", label: "Control (quiz only)"},
+  {key: "quick", label: "Quick (quiz + text-me form)"},
+];
+
+function Experiment({experiment}) {
+  if (!experiment?.exposed) return null;
+  const {control, lift, p, quickShare, exposed} = experiment;
+  const lopsided = exposed >= 200 && (quickShare < 0.45 || quickShare > 0.55);
+  return (
+    <Card
+      title="Quick lead test"
+      description="Half of visitors can skip the quiz and leave just a name and number. Visits count once they open the home page or the quiz."
+    >
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">Quick lead test results by arm</caption>
+          <thead className="text-xs uppercase tracking-wide text-gray-500">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-medium">Arm</th>
+              <th scope="col" className="py-2 pr-4 text-right font-medium">Visits</th>
+              <th scope="col" className="py-2 pr-4 text-right font-medium">Leads</th>
+              <th scope="col" className="py-2 pr-4 text-right font-medium">Leads per visit</th>
+              <th scope="col" className="py-2 pr-4 text-right font-medium">From quiz</th>
+              <th scope="col" className="py-2 text-right font-medium">From quick form</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-100 tabular-nums text-gray-900">
+            {ARMS.map(({key, label}) => {
+              const arm = experiment[key];
+              return (
+                <tr key={key}>
+                  <th scope="row" className="py-2 pr-4 font-medium">{label}</th>
+                  <td className="py-2 pr-4 text-right">{fmtNum(arm.exposed)}</td>
+                  <td className="py-2 pr-4 text-right font-semibold">{fmtNum(arm.leads)}</td>
+                  <td className="py-2 pr-4 text-right">{fmtPct(arm.rate)}</td>
+                  <td className="py-2 pr-4 text-right">{fmtNum(arm.quizLeads)}</td>
+                  <td className="py-2 text-right">{fmtNum(arm.quickLeads)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
+        {lift === null
+          ? "No lift to report until the control arm has a lead."
+          : `Quick arm: ${lift >= 0 ? "+" : "−"}${fmtPct(Math.abs(lift))} leads per visit${
+              p === null ? "" : ` (p = ${p.toFixed(2)})`
+            }.`}{" "}
+        {control.leads < EXPERIMENT_MIN_CONTROL_LEADS &&
+          `Not enough data yet: wait for ${EXPERIMENT_MIN_CONTROL_LEADS} control leads (now ${fmtNum(control.leads)}).`}
+      </p>
+      {lopsided && (
+        <p className="mt-3 text-xs text-amber-700">
+          The split is uneven: {fmtPct(quickShare)} of counted visits are in
+          the quick arm. It should be close to 50%.
+        </p>
+      )}
+    </Card>
+  );
+}
+
 function QuizQuestions({quiz, started}) {
   return (
     <Card
@@ -267,6 +333,7 @@ export default function FunnelsTab({
   return (
     <div className="space-y-6">
       <Funnel range={range} params={params} onParams={onParams} />
+      <Experiment experiment={c.experiment} />
       <div className="grid gap-6 lg:grid-cols-2">
         <ContactForm steps={c.forms.contact ?? []} leads={c.totals.leads} />
         <Card
