@@ -288,6 +288,11 @@ function LeadRow({lead, failed, highlighted, onStatus, onReachOut}) {
         )}
       </div>
       <div role="cell" className="flex flex-wrap gap-1.5">
+        {lead.source === "quick-form" && (
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+            Quick form
+          </span>
+        )}
         {answers.injuries === "yes" && (
           <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs font-semibold text-white">
             Injury
